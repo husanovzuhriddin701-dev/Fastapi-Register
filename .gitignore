@@ -1,0 +1,7 @@
+__pycache__/
+.project
+.env
+baza.db
+migrations/
+alembic.ini
+alembic/
