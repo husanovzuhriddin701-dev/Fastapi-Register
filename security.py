@@ -1,7 +1,7 @@
 import jwt
 from pwdlib import PasswordHash
 from datetime import datetime, timedelta, timezone
-from config import SECTET_KEY, ALOGORITM, ACCESS_TOKEN_TIME,REFTESH_TOKEN_TIME
+from config import SECTET_KEY, ALOGORITM, ACCESS_TOKEN_TIME, REFTESH_TOKEN_TIME
 
 password_hash = PasswordHash.recommended()
 
