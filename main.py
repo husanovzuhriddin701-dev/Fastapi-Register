@@ -14,6 +14,7 @@ import resend
 from fastapi_mail.errors import ConnectionErrors
 from fastapi import FastAPI, status, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
 from resend.exceptions import ResendError
@@ -66,7 +67,12 @@ resend.api_key = RESEND_API_KEY
 qulf = Lock()
 
 
-@app.get("/", status_code=status.HTTP_200_OK)
+@app.get("/", include_in_schema=False)
+def root_redirect():
+    return RedirectResponse(url="/app/", status_code=status.HTTP_307_TEMPORARY_REDIRECT)
+
+
+@app.get("/check-user-status", status_code=status.HTTP_200_OK)
 def get_healty(user: User_Check):
     return {"Status": True}
 
