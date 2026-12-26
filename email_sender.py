@@ -1,3 +1,4 @@
+from html import escape
 from fastapi_mail import ConnectionConfig, FastMail, MessageSchema, MessageType
 from config import MAIL_PASSWORD, MAIL_USERNAME, MAIL_FROM
 
@@ -20,7 +21,7 @@ sender = FastMail(config=config)
 async def send_message_to_email(email: str, message: str) -> None:
     html = f"""
 <div>
-    <p>Siz Uchun Xabar: {message}</p>
+    <p>Siz Uchun Xabar: {escape(message)}</p>
 </div>
 """
     email_message = MessageSchema(

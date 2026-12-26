@@ -1,37 +1,36 @@
 import jwt
 from pwdlib import PasswordHash
 from datetime import datetime, timedelta, timezone
-from config import SECTET_KEY, ALOGORITM, ACCESS_TOKEN_TIME, REFTESH_TOKEN_TIME
+from config import SECRET_KEY, ALGORITHM, ACCESS_TOKEN_MINUTES, REFRESH_TOKEN_DAYS
 
 password_hash = PasswordHash.recommended()
 
-def password_hash_func(password):
-    hashed_password = password_hash.hash(password)
-    return hashed_password
 
-def check_hash_password(password, hashed_password):
-    check = password_hash.verify(password, hashed_password)
-    return check
+def password_hash_func(password: str) -> str:
+    return password_hash.hash(password)
 
-def create_access_token(username):
-    a = {
+
+def check_hash_password(password: str, hashed_password: str) -> bool:
+    return password_hash.verify(password, hashed_password)
+
+
+def create_access_token(username: str) -> str:
+    payload = {
         "sub": username,
         "type": "access",
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_TIME)
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_MINUTES),
     }
-    token = jwt.encode(a, SECTET_KEY, ALOGORITM)
-    return token
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def create_refresh_token(username):
-    a = {
+def create_refresh_token(username: str) -> str:
+    payload = {
         "sub": username,
         "type": "refresh",
-        "exp": datetime.now(timezone.utc) + timedelta(days=REFTESH_TOKEN_TIME)
+        "exp": datetime.now(timezone.utc) + timedelta(days=REFRESH_TOKEN_DAYS),
     }
-    token = jwt.encode(a, SECTET_KEY, ALOGORITM)
-    return token
+    return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
-def decode_token(token):
-    data = jwt.decode(token, SECTET_KEY, algorithms=[ALOGORITM])
-    return data
+
+def decode_token(token: str) -> dict:
+    return jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])

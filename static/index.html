@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FastPay &amp; Auth — To'lovlar va Autentifikatsiya Platformasi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background:
+        radial-gradient(ellipse 65% 50% at 10% 8%, rgba(16, 185, 129, 0.15), transparent 60%),
+        radial-gradient(ellipse 60% 55% at 90% 85%, rgba(99, 102, 241, 0.16), transparent 60%),
+        #060913;
+    }
+    .glass-card {
+      background: linear-gradient(155deg, rgba(17, 24, 39, 0.88) 0%, rgba(10, 15, 28, 0.94) 100%);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .input-field {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: #10b981;
+      background: rgba(15, 23, 42, 0.98);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-100 font-sans antialiased selection:bg-emerald-500 selection:text-white">
+
+  <!-- Toast Container -->
+  <div id="toast-area" class="fixed top-5 right-5 z-50 space-y-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-slate-950/75 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 via-emerald-500 to-teal-300 flex items-center justify-center shadow-lg shadow-emerald-500/25">
+          <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-lg font-extrabold tracking-tight text-white">FastPay</span>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Auth &amp; Payments</span>
+          </div>
+          <p class="text-[11px] text-slate-400">JWT autentifikatsiya, to'lovlar va email OTP tizimi</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <div id="nav-user-pill" class="hidden items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-white/10 text-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="nav-username" class="font-bold text-white">—</span>
+          <span id="nav-role" class="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 text-[10px] font-extrabold uppercase">user</span>
+        </div>
+
+        <a href="/docs" target="_blank" rel="noreferrer"
+          class="px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200 transition">
+          Swagger Docs
+        </a>
+
+        <button id="nav-logout-btn" type="button"
+          class="hidden px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold transition">
+          Chiqish
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-8">
+
+    <!-- =================================================== -->
+    <!-- GUEST VIEW: LOGIN / REGISTER / EMAIL OTP            -->
+    <!-- =================================================== -->
+    <div id="guest-view" class="max-w-lg mx-auto">
+      <div class="glass-card rounded-3xl p-6 sm:p-8">
+        <div class="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-slate-900/90 border border-white/5 mb-6">
+          <button type="button" data-auth-tab="register"
+            class="auth-tab-btn py-2 px-3 rounded-xl text-xs font-bold transition bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow">
+            Ro'yxatdan o'tish
+          </button>
+          <button type="button" data-auth-tab="login"
+            class="auth-tab-btn py-2 px-3 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white">
+            Kirish
+          </button>
+          <button type="button" data-auth-tab="otp"
+            class="auth-tab-btn py-2 px-3 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white">
+            Email OTP
+          </button>
+        </div>
+
+        <div class="mb-5">
+          <h1 id="auth-title" class="text-2xl font-extrabold text-white tracking-tight">Hisob yaratish</h1>
+          <p id="auth-subtitle" class="text-xs text-slate-400 mt-1">Ro'yxatdan o'tganingizdan so'ng darhol to'lovlar bo'limiga o'tasiz</p>
+        </div>
+
+        <div id="auth-alert" class="hidden mb-5 px-4 py-3 rounded-2xl text-xs font-semibold border"></div>
+
+        <!-- REGISTER FORM -->
+        <form id="register-form" class="space-y-4">
+          <div>
+            <label for="reg-username" class="block text-xs font-semibold text-slate-300 mb-1.5">Username</label>
+            <input id="reg-username" type="text" required minlength="3" placeholder="ali_valiyev"
+              class="input-field w-full px-4 py-2.5 rounded-xl text-sm text-white placeholder:text-slate-500" />
+          </div>
+
+          <div>
+            <label for="reg-email" class="block text-xs font-semibold text-slate-300 mb-1.5">Email</label>
+            <input id="reg-email" type="email" required placeholder="ali@example.com"
+              class="input-field w-full px-4 py-2.5 rounded-xl text-sm text-white placeholder:text-slate-500" />
+          </div>
+
+          <div>
+            <label for="reg-password" class="block text-xs font-semibold text-slate-300 mb-1.5">Parol</label>
+            <div class="relative">
+              <input id="reg-password" type="password" required minlength="4" placeholder="Kamida 4 ta belgi"
+                class="input-field w-full px-4 py-2.5 pr-16 rounded-xl text-sm text-white placeholder:text-slate-500" />
+              <button type="button" data-toggle-pass="reg-password"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 hover:text-emerald-400">
+                Ko'rsat
+              </button>
+            </div>
+          </div>
+
+          <button type="submit"
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition active:scale-[0.99]">
+            Ro'yxatdan o'tish va Boshlash
+          </button>
+        </form>
+
+        <!-- LOGIN FORM -->
+        <form id="login-form" class="space-y-4 hidden">
+          <div>
+            <label for="login-username" class="block text-xs font-semibold text-slate-300 mb-1.5">Username yoki Email</label>
+            <input id="login-username" type="text" required placeholder="ali_valiyev"
+              class="input-field w-full px-4 py-2.5 rounded-xl text-sm text-white placeholder:text-slate-500" />
+          </div>
+
+          <div>
+            <label for="login-password" class="block text-xs font-semibold text-slate-300 mb-1.5">Parol</label>
+            <div class="relative">
+              <input id="login-password" type="password" required placeholder="••••••••"
+                class="input-field w-full px-4 py-2.5 pr-16 rounded-xl text-sm text-white placeholder:text-slate-500" />
+              <button type="button" data-toggle-pass="login-password"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 hover:text-emerald-400">
+                Ko'rsat
+              </button>
+            </div>
+          </div>
+
+          <button type="submit"
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition active:scale-[0.99]">
+            Kirish
+          </button>
+        </form>
+
+        <!-- OTP FORM (GUEST) -->
+        <div id="guest-otp-wrap" class="space-y-4 hidden">
+          <form id="guest-send-otp-form" class="space-y-3">
+            <label for="guest-otp-email" class="block text-xs font-semibold text-slate-300">Email manzil</label>
+            <div class="flex gap-2">
+              <input id="guest-otp-email" type="email" required placeholder="example@gmail.com"
+                class="input-field flex-1 px-4 py-2.5 rounded-xl text-sm text-white placeholder:text-slate-500" />
+              <button type="submit"
+                class="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-xs transition shrink-0">
+                Kod yuborish
+              </button>
+            </div>
+          </form>
+
+          <form id="guest-verify-otp-form" class="space-y-3 pt-3 border-t border-white/10">
+            <label for="guest-otp-code" class="block text-xs font-semibold text-slate-300">6 xonali tasdiqlash kodi</label>
+            <input id="guest-otp-code" type="text" inputmode="numeric" maxlength="6" minlength="6" required placeholder="000000"
+              class="input-field w-full px-4 py-2.5 rounded-xl text-base font-mono tracking-[0.35em] text-center text-white placeholder:text-slate-600" />
+            <button type="submit"
+              class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">
+              Kodni tasdiqlash
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================== -->
+    <!-- AUTHENTICATED DASHBOARD VIEW                        -->
+    <!-- =================================================== -->
+    <div id="dashboard-view" class="hidden space-y-6">
+
+      <!-- Dashboard Navigation Tabs -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="inline-flex p-1.5 rounded-2xl bg-slate-900/90 border border-white/10 gap-1">
+          <button type="button" data-dash-tab="payments"
+            class="dash-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow">
+            To'lovlar
+          </button>
+          <button type="button" data-dash-tab="tools"
+            class="dash-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white">
+            Email, OTP va Token
+          </button>
+          <button id="admin-tab-btn" type="button" data-dash-tab="admin"
+            class="hidden dash-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white">
+            Admin Panel
+          </button>
+        </div>
+
+        <button type="button" id="refresh-all-btn"
+          class="px-3.5 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/10 text-xs font-semibold text-slate-300 transition">
+          Ma'lumotlarni yangilash
+        </button>
+      </div>
+
+      <!-- TAB 1: PAYMENTS -->
+      <div id="dash-payments" class="space-y-6">
+        <!-- KPI Summary Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="glass-card rounded-2xl p-5">
+            <p class="text-xs font-semibold text-slate-400">Jami to'lovlar</p>
+            <p id="stat-count" class="text-2xl font-extrabold text-white mt-1.5">0 ta</p>
+            <p class="text-[11px] text-slate-500 mt-1">Barcha tranzaksiyalar soni</p>
+          </div>
+          <div class="glass-card rounded-2xl p-5">
+            <p class="text-xs font-semibold text-slate-400">To'langan summa</p>
+            <p id="stat-paid" class="text-2xl font-extrabold text-emerald-400 mt-1.5">0 UZS</p>
+            <p class="text-[11px] text-slate-500 mt-1">Muvaffaqiyatli tasdiqlangan</p>
+          </div>
+          <div class="glass-card rounded-2xl p-5">
+            <p class="text-xs font-semibold text-slate-400">Qaytarilgan / Bekor</p>
+            <p id="stat-refunded" class="text-2xl font-extrabold text-rose-400 mt-1.5">0 UZS</p>
+            <p class="text-[11px] text-slate-500 mt-1">Bekor qilingan to'lovlar</p>
+          </div>
+        </div>
+
+        <!-- Create Payment + Payment History -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Make Payment Form -->
+          <section class="lg:col-span-5 glass-card rounded-3xl p-6 space-y-5">
+            <div>
+              <h2 class="text-lg font-extrabold text-white">Yangi to'lov qilish</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Summa va to'lov usulini tanlang</p>
+            </div>
+
+            <form id="do-payment-form" class="space-y-4">
+              <div>
+                <label for="pay-amount" class="block text-xs font-semibold text-slate-300 mb-1.5">Summa (UZS)</label>
+                <input id="pay-amount" type="number" min="100" step="100" required placeholder="150000"
+                  class="input-field w-full px-4 py-2.5 rounded-xl text-base font-bold text-white placeholder:text-slate-500" />
+                <div class="flex flex-wrap gap-1.5 mt-2">
+                  <button type="button" data-preset="50000" class="preset-amt px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-emerald-500/20 border border-white/10 text-[11px] font-semibold text-slate-300 hover:text-emerald-300 transition">50 000</button>
+                  <button type="button" data-preset="100000" class="preset-amt px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-emerald-500/20 border border-white/10 text-[11px] font-semibold text-slate-300 hover:text-emerald-300 transition">100 000</button>
+                  <button type="button" data-preset="250000" class="preset-amt px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-emerald-500/20 border border-white/10 text-[11px] font-semibold text-slate-300 hover:text-emerald-300 transition">250 000</button>
+                  <button type="button" data-preset="500000" class="preset-amt px-2.5 py-1 rounded-lg bg-slate-800/90 hover:bg-emerald-500/20 border border-white/10 text-[11px] font-semibold text-slate-300 hover:text-emerald-300 transition">500 000</button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">To'lov usuli</label>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button type="button" data-method="card"
+                    class="method-btn py-2 px-2 rounded-xl text-xs font-bold border border-emerald-500/40 bg-emerald-500/20 text-emerald-300 transition">
+                    Karta
+                  </button>
+                  <button type="button" data-method="click"
+                    class="method-btn py-2 px-2 rounded-xl text-xs font-bold border border-white/10 bg-slate-900/80 text-slate-300 hover:text-white transition">
+                    Click
+                  </button>
+                  <button type="button" data-method="payme"
+                    class="method-btn py-2 px-2 rounded-xl text-xs font-bold border border-white/10 bg-slate-900/80 text-slate-300 hover:text-white transition">
+                    Payme
+                  </button>
+                  <button type="button" data-method="cash"
+                    class="method-btn py-2 px-2 rounded-xl text-xs font-bold border border-white/10 bg-slate-900/80 text-slate-300 hover:text-white transition">
+                    Naqd
+                  </button>
+                </div>
+              </div>
+
+              <div id="card-last4-wrap">
+                <label for="pay-last4" class="block text-xs font-semibold text-slate-300 mb-1.5">Karta oxirgi 4 raqami (ixtiyoriy)</label>
+                <input id="pay-last4" type="text" inputmode="numeric" maxlength="4" placeholder="1234"
+                  class="input-field w-full px-4 py-2.5 rounded-xl text-sm font-mono tracking-widest text-white placeholder:text-slate-500" />
+              </div>
+
+              <div>
+                <label for="pay-desc" class="block text-xs font-semibold text-slate-300 mb-1.5">Izoh</label>
+                <input id="pay-desc" type="text" maxlength="255" placeholder="Masalan: Tug'ilgan kun buyurtmasi"
+                  class="input-field w-full px-4 py-2.5 rounded-xl text-sm text-white placeholder:text-slate-500" />
+              </div>
+
+              <button type="submit"
+                class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition active:scale-[0.99]">
+                To'lovni amalga oshirish
+              </button>
+            </form>
+          </section>
+
+          <!-- Payment History -->
+          <section class="lg:col-span-7 glass-card rounded-3xl p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-white">To'lovlar tarixi</h2>
+                <p id="history-subtitle" class="text-xs text-slate-400 mt-0.5">Sizning barcha to'lovlaringiz</p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-status-filter=""
+                  class="filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  Barchasi
+                </button>
+                <button type="button" data-status-filter="paid"
+                  class="filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900/80 text-slate-400 border border-white/10 hover:text-white">
+                  To'langan
+                </button>
+                <button type="button" data-status-filter="refunded"
+                  class="filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900/80 text-slate-400 border border-white/10 hover:text-white">
+                  Qaytarilgan
+                </button>
+              </div>
+            </div>
+
+            <div id="payments-empty" class="hidden rounded-2xl bg-slate-900/70 border border-dashed border-white/10 p-8 text-center">
+              <p class="text-sm font-semibold text-slate-300">Hozircha to'lovlar mavjud emas</p>
+              <p class="text-xs text-slate-500 mt-1">Chap tarafdagi forma orqali birinchi to'lovingizni yarating.</p>
+            </div>
+
+            <div id="payments-list" class="space-y-3 max-h-[520px] overflow-y-auto pr-1"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 2: EMAIL, OTP & TOKEN TOOLS -->
+      <div id="dash-tools" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Session & Token -->
+        <section class="lg:col-span-6 glass-card rounded-3xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-white">Profil va JWT Token</h3>
+              <p class="text-xs text-slate-400">Sessiya boshqaruvi</p>
+            </div>
+            <span id="profile-role-badge"
+              class="px-3 py-1 rounded-xl text-xs font-extrabold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              user
+            </span>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-slate-900/80 border border-white/10 space-y-1">
+            <p class="text-xs text-slate-400">Foydalanuvchi: <strong id="profile-username" class="text-white">—</strong></p>
+            <p class="text-xs text-slate-400">Email: <strong id="profile-email" class="text-slate-200">—</strong></p>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 font-semibold">
+              <span>Access Token</span>
+              <button type="button" id="copy-token-btn" class="text-emerald-400 hover:underline">Nusxalash</button>
+            </div>
+            <p id="token-display"
+              class="p-3 rounded-xl bg-slate-950/90 border border-white/10 text-[11px] text-emerald-300/90 font-mono break-all max-h-24 overflow-y-auto"></p>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="refresh-token-btn"
+              class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-xs font-bold transition">
+              Tokenni yangilash (/refresh)
+            </button>
+          </div>
+
+          <div class="pt-3 border-t border-white/10 space-y-2">
+            <p class="text-xs font-semibold text-slate-300">Rol endpointlarini tekshirish</p>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-endpoint="/" class="role-check-btn py-2 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200">User (/)</button>
+              <button type="button" data-endpoint="/check-manager-status" class="role-check-btn py-2 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200">Manager</button>
+              <button type="button" data-endpoint="/check-admin-status" class="role-check-btn py-2 px-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-white/10 text-xs font-semibold text-slate-200">Admin</button>
+            </div>
+            <div id="api-result-box" class="hidden p-3 rounded-xl bg-slate-950/90 border border-white/10 font-mono text-[11px] text-slate-300 whitespace-pre-wrap"></div>
+          </div>
+        </section>
+
+        <!-- Email & OTP -->
+        <section class="lg:col-span-6 glass-card rounded-3xl p-6 space-y-5">
+          <div>
+            <h3 class="text-base font-bold text-white">Email Yuborish va OTP</h3>
+            <p class="text-xs text-slate-400">SMTP, Resend va 6 xonali tasdiqlash kodi</p>
+          </div>
+
+          <form id="email-test-form" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input id="mail-to" type="email" required placeholder="Qabul qiluvchi email"
+                class="input-field px-3.5 py-2.5 rounded-xl text-xs text-white placeholder:text-slate-500" />
+              <select id="mail-provider" class="input-field px-3.5 py-2.5 rounded-xl text-xs text-white">
+                <option value="/send-email">SMTP (/send-email)</option>
+                <option value="/resend-email">Resend (/resend-email)</option>
+              </select>
+            </div>
+            <div class="flex gap-2">
+              <input id="mail-message" type="text" required placeholder="Xabar matni..."
+                class="input-field flex-1 px-3.5 py-2.5 rounded-xl text-xs text-white placeholder:text-slate-500" />
+              <button type="submit"
+                class="px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition shrink-0">
+                Yuborish
+              </button>
+            </div>
+          </form>
+
+          <div class="pt-4 border-t border-white/10 space-y-3">
+            <p class="text-xs font-semibold text-slate-300">Email OTP tekshiruvi</p>
+            <form id="dash-send-otp-form" class="flex gap-2">
+              <input id="dash-otp-email" type="email" required placeholder="OTP email manzili"
+                class="input-field flex-1 px-3.5 py-2.5 rounded-xl text-xs text-white placeholder:text-slate-500" />
+              <button type="submit"
+                class="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold transition shrink-0">
+                OTP yuborish
+              </button>
+            </form>
+            <form id="dash-verify-otp-form" class="flex gap-2">
+              <input id="dash-otp-code" type="text" inputmode="numeric" maxlength="6" minlength="6" required placeholder="6 xonali kod"
+                class="input-field flex-1 px-3.5 py-2.5 rounded-xl text-xs font-mono tracking-widest text-white placeholder:text-slate-500" />
+              <button type="submit"
+                class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition shrink-0">
+                Tasdiqlash
+              </button>
+            </form>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 3: ADMIN PANEL (Only visible to admin) -->
+      <div id="dash-admin" class="hidden glass-card rounded-3xl p-6 space-y-4">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">Foydalanuvchilar boshqaruvi</h3>
+          <p class="text-xs text-slate-400">Admin sifatida foydalanuvchi rollarini o'zgartirishingiz mumkin</p>
+        </div>
+        <div id="admin-users-list" class="space-y-2.5"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Payment Detail Modal -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-white">To'lov cheki</h3>
+        <button id="close-detail-modal" type="button" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <div id="detail-modal-body" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = window.location.protocol.startsWith("http")
+      ? window.location.origin
+      : "http://127.0.0.1:8000";
+
+    let currentUser = null;
+    let selectedMethod = "card";
+    let statusFilter = "";
+
+    const METHOD_LABELS = {
+      card: "Bank kartasi",
+      click: "Click",
+      payme: "Payme",
+      cash: "Naqd",
+    };
+
+    const STATUS_META = {
+      paid: { label: "To'langan", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
+      pending: { label: "Kutilmoqda", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
+      cancelled: { label: "Bekor qilingan", cls: "bg-rose-500/15 text-rose-300 border-rose-500/30" },
+      refunded: { label: "Qaytarilgan", cls: "bg-rose-500/15 text-rose-300 border-rose-500/30" },
+    };
+
+    function formatMoney(amount, currency = "UZS") {
+      return `${Math.round(Number(amount || 0)).toLocaleString("ru-RU")} ${currency}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(message, type = "success") {
+      const area = document.getElementById("toast-area");
+      const toast = document.createElement("div");
+      toast.className = "pointer-events-auto px-4 py-3 rounded-2xl text-xs font-bold shadow-xl border backdrop-blur-xl transition-all duration-300 " + (
+        type === "success"
+          ? "bg-emerald-950/90 text-emerald-200 border-emerald-500/40"
+          : "bg-rose-950/90 text-rose-200 border-rose-500/40"
+      );
+      toast.textContent = message;
+      area.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function showAuthAlert(message, type = "error") {
+      const box = document.getElementById("auth-alert");
+      box.textContent = message;
+      box.className = "mb-5 px-4 py-3 rounded-2xl text-xs font-semibold border " + (
+        type === "success"
+          ? "bg-emerald-500/15 text-emerald-200 border-emerald-500/35"
+          : "bg-rose-500/15 text-rose-200 border-rose-500/35"
+      );
+      box.classList.remove("hidden");
+    }
+
+    function clearAuthAlert() {
+      document.getElementById("auth-alert").classList.add("hidden");
+    }
+
+    function extractError(data, fallback) {
+      if (!data) return fallback;
+      if (typeof data.detail === "string") return data.detail;
+      if (Array.isArray(data.detail) && data.detail.length > 0) {
+        return data.detail[0].msg || fallback;
+      }
+      return fallback;
+    }
+
+    async function apiFetch(path, options = {}) {
+      const token = localStorage.getItem("access_token");
+      const headers = { ...(options.headers || {}) };
+      if (token && !headers.Authorization) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(extractError(data, `HTTP ${res.status} xatosi`));
+      }
+      return data;
+    }
+
+    // Auth Tabs
+    const AUTH_META = {
+      register: {
+        title: "Hisob yaratish",
+        subtitle: "Ro'yxatdan o'tganingizdan so'ng darhol to'lovlar bo'limiga o'tasiz",
+      },
+      login: {
+        title: "Tizimga kirish",
+        subtitle: "Username yoki email orqali hisobingizga kiring",
+      },
+      otp: {
+        title: "Email OTP tasdiqlash",
+        subtitle: "Emailingizga 6 xonali bir martalik kod yuboring va tasdiqlang",
+      },
+    };
+
+    function switchAuthTab(tab) {
+      clearAuthAlert();
+      document.getElementById("auth-title").textContent = AUTH_META[tab].title;
+      document.getElementById("auth-subtitle").textContent = AUTH_META[tab].subtitle;
+      document.getElementById("register-form").classList.toggle("hidden", tab !== "register");
+      document.getElementById("login-form").classList.toggle("hidden", tab !== "login");
+      document.getElementById("guest-otp-wrap").classList.toggle("hidden", tab !== "otp");
+
+      document.querySelectorAll(".auth-tab-btn").forEach((btn) => {
+        const active = btn.dataset.authTab === tab;
+        btn.className = active
+          ? "auth-tab-btn py-2 px-3 rounded-xl text-xs font-bold transition bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow"
+          : "auth-tab-btn py-2 px-3 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white";
+      });
+    }
+
+    document.querySelectorAll(".auth-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
+    });
+
+    // Dashboard Tabs
+    function switchDashTab(tab) {
+      document.getElementById("dash-payments").classList.toggle("hidden", tab !== "payments");
+      document.getElementById("dash-tools").classList.toggle("hidden", tab !== "tools");
+      document.getElementById("dash-admin").classList.toggle("hidden", tab !== "admin");
+
+      document.querySelectorAll(".dash-tab-btn").forEach((btn) => {
+        const active = btn.dataset.dashTab === tab;
+        btn.className = active
+          ? "dash-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow"
+          : "dash-tab-btn px-4 py-2 rounded-xl text-xs font-bold transition text-slate-400 hover:text-white";
+      });
+
+      if (tab === "admin") loadAdminUsers();
+    }
+
+    document.querySelectorAll(".dash-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchDashTab(btn.dataset.dashTab));
+    });
+
+    // Password Visibility Toggle
+    document.querySelectorAll("[data-toggle-pass]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById(btn.dataset.togglePass);
+        const hidden = input.type === "password";
+        input.type = hidden ? "text" : "password";
+        btn.textContent = hidden ? "Yashir" : "Ko'rsat";
+      });
+    });
+
+    function saveTokens(access, refresh) {
+      if (access) localStorage.setItem("access_token", access);
+      if (refresh) localStorage.setItem("refresh_token", refresh);
+    }
+
+    function setGuestMode() {
+      currentUser = null;
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("refresh_token");
+      document.getElementById("guest-view").classList.remove("hidden");
+      document.getElementById("dashboard-view").classList.add("hidden");
+      document.getElementById("nav-user-pill").classList.add("hidden");
+      document.getElementById("nav-user-pill").classList.remove("flex");
+      document.getElementById("nav-logout-btn").classList.add("hidden");
+    }
+
+    async function loadPayments() {
+      const qs = statusFilter ? `?status_filter=${encodeURIComponent(statusFilter)}` : "";
+      const data = await apiFetch(`/payment-list${qs}`);
+      const summary = data.summary || {};
+      const payments = data.payments || [];
+
+      document.getElementById("stat-count").textContent = `${summary.count || 0} ta`;
+      document.getElementById("stat-paid").textContent = formatMoney(summary.paid_total || 0);
+      document.getElementById("stat-refunded").textContent = formatMoney(summary.refunded_total || 0);
+
+      const listEl = document.getElementById("payments-list");
+      const emptyEl = document.getElementById("payments-empty");
+      listEl.innerHTML = "";
+
+      if (payments.length === 0) {
+        emptyEl.classList.remove("hidden");
+        return;
+      }
+      emptyEl.classList.add("hidden");
+
+      const isAdmin = currentUser?.role === "admin";
+      const isPrivileged = isAdmin || currentUser?.role === "manager";
+      document.getElementById("history-subtitle").textContent = isPrivileged
+        ? "Platformadagi barcha foydalanuvchilar to'lovlari"
+        : "Sizning barcha to'lovlaringiz";
+
+      payments.forEach((p) => {
+        const meta = STATUS_META[p.status] || { label: p.status, cls: "bg-slate-800 text-slate-300 border-white/10" };
+        const canCancel = p.status === "paid" || p.status === "pending";
+        const dateStr = p.created_at ? new Date(p.created_at).toLocaleString("uz-UZ") : "";
+        const cardBadge = p.card_last4 ? `•••• ${escapeHtml(p.card_last4)}` : "";
+
+        const card = document.createElement("div");
+        card.className = "rounded-2xl bg-slate-900/80 border border-white/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-emerald-500/30 transition";
+        card.innerHTML = `
+          <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-mono text-slate-500">#${p.id}</span>
+              <span class="text-sm font-bold text-white truncate">${escapeHtml(p.description || "To'lov")}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${meta.cls}">${meta.label}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-400">
+              <span>${escapeHtml(METHOD_LABELS[p.payment_method] || p.payment_method)}</span>
+              ${cardBadge ? `<span class="font-mono text-slate-300">${cardBadge}</span>` : ""}
+              ${isPrivileged && p.username ? `<span>• @${escapeHtml(p.username)}</span>` : ""}
+              <span>• ${escapeHtml(dateStr)}</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+            <span class="text-sm font-extrabold text-emerald-300">${formatMoney(p.amount, p.currency)}</span>
+            <button type="button" data-detail-id="${p.id}"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-200 transition">
+              Chek
+            </button>
+            ${canCancel ? `
+              <button type="button" data-cancel-id="${p.id}"
+                class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-semibold text-rose-300 transition">
+                Bekor
+              </button>
+            ` : ""}
+            ${isAdmin ? `
+              <button type="button" data-delete-id="${p.id}"
+                class="px-2.5 py-1.5 rounded-lg bg-rose-900/40 hover:bg-rose-800/60 text-[11px] font-semibold text-rose-200 transition">
+                O'chir
+              </button>
+            ` : ""}
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    async function loadAdminUsers() {
+      if (currentUser?.role !== "admin") return;
+      try {
+        const data = await apiFetch("/users");
+        const container = document.getElementById("admin-users-list");
+        container.innerHTML = "";
+        (data.users || []).forEach((u) => {
+          const row = document.createElement("div");
+          row.className = "flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/80 border border-white/10";
+          row.innerHTML = `
+            <div>
+              <p class="text-sm font-bold text-white">${escapeHtml(u.username)} <span class="text-xs text-slate-500">#${u.id}</span></p>
+              <p class="text-xs text-slate-400">${escapeHtml(u.email || "Email yo'q")}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select data-user-role="${u.id}" class="input-field px-3 py-1.5 rounded-xl text-xs text-white">
+                <option value="user" ${u.role === "user" ? "selected" : ""}>user</option>
+                <option value="manager" ${u.role === "manager" ? "selected" : ""}>manager</option>
+                <option value="admin" ${u.role === "admin" ? "selected" : ""}>admin</option>
+              </select>
+              <button type="button" data-save-role="${u.id}"
+                class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+                Saqlash
+              </button>
+            </div>
+          `;
+          container.appendChild(row);
+        });
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function initDashboard() {
+      const token = localStorage.getItem("access_token");
+      if (!token) {
+        setGuestMode();
+        return;
+      }
+
+      try {
+        currentUser = await apiFetch("/me");
+        document.getElementById("guest-view").classList.add("hidden");
+        document.getElementById("dashboard-view").classList.remove("hidden");
+
+        document.getElementById("nav-user-pill").classList.remove("hidden");
+        document.getElementById("nav-user-pill").classList.add("flex");
+        document.getElementById("nav-logout-btn").classList.remove("hidden");
+
+        document.getElementById("nav-username").textContent = currentUser.username;
+        document.getElementById("nav-role").textContent = currentUser.role;
+        document.getElementById("profile-username").textContent = currentUser.username;
+        document.getElementById("profile-email").textContent = currentUser.email || "Kiritilmagan";
+        document.getElementById("profile-role-badge").textContent = currentUser.role;
+        document.getElementById("token-display").textContent = token;
+
+        document.getElementById("admin-tab-btn").classList.toggle("hidden", currentUser.role !== "admin");
+
+        await loadPayments();
+      } catch {
+        setGuestMode();
+      }
+    }
+
+    // Register
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAuthAlert();
+      const payload = {
+        username: document.getElementById("reg-username").value.trim(),
+        email: document.getElementById("reg-email").value.trim(),
+        password: document.getElementById("reg-password").value,
+      };
+      try {
+        const res = await fetch(`${API_BASE_URL}/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(extractError(data, "Ro'yxatdan o'tishda xatolik"));
+
+        saveTokens(data.access_token, data.refresh_token);
+        e.target.reset();
+        await initDashboard();
+        showToast("Muvaffaqiyatli ro'yxatdan o'tdingiz! Endi to'lov qilishingiz mumkin.", "success");
+      } catch (err) {
+        showAuthAlert(err.message, "error");
+      }
+    });
+
+    // Login
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAuthAlert();
+      const username = document.getElementById("login-username").value.trim();
+      const password = document.getElementById("login-password").value;
+
+      try {
+        const formData = new URLSearchParams();
+        formData.append("username", username);
+        formData.append("password", password);
+        const res = await fetch(`${API_BASE_URL}/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: formData,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(extractError(data, "Login yoki parol xato"));
+
+        saveTokens(data.access_token, data.refresh_token);
+        e.target.reset();
+        await initDashboard();
+        showToast("Xush kelibsiz!", "success");
+      } catch (err) {
+        showAuthAlert(err.message, "error");
+      }
+    });
+
+    // Guest OTP
+    document.getElementById("guest-send-otp-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAuthAlert();
+      const email = document.getElementById("guest-otp-email").value.trim();
+      try {
+        const data = await apiFetch("/send-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        showAuthAlert(data.message || "Kod emailingizga yuborildi!", "success");
+      } catch (err) {
+        showAuthAlert(err.message, "error");
+      }
+    });
+
+    document.getElementById("guest-verify-otp-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clearAuthAlert();
+      const email = document.getElementById("guest-otp-email").value.trim();
+      const kod = document.getElementById("guest-otp-code").value.trim();
+      try {
+        const data = await apiFetch("/verify-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, kod }),
+        });
+        showAuthAlert(data.message || "Kod tasdiqlandi!", "success");
+        e.target.reset();
+      } catch (err) {
+        showAuthAlert(err.message, "error");
+      }
+    });
+
+    // Payment preset amounts & methods
+    document.querySelectorAll(".preset-amt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("pay-amount").value = btn.dataset.preset;
+      });
+    });
+
+    document.querySelectorAll(".method-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedMethod = btn.dataset.method;
+        document.querySelectorAll(".method-btn").forEach((b) => {
+          const active = b.dataset.method === selectedMethod;
+          b.className = active
+            ? "method-btn py-2 px-2 rounded-xl text-xs font-bold border border-emerald-500/40 bg-emerald-500/20 text-emerald-300 transition"
+            : "method-btn py-2 px-2 rounded-xl text-xs font-bold border border-white/10 bg-slate-900/80 text-slate-300 hover:text-white transition";
+        });
+        document.getElementById("card-last4-wrap").classList.toggle("hidden", selectedMethod === "cash");
+      });
+    });
+
+    // Status filter buttons
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        statusFilter = btn.dataset.statusFilter;
+        document.querySelectorAll(".filter-btn").forEach((b) => {
+          const active = b.dataset.statusFilter === statusFilter;
+          b.className = active
+            ? "filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+            : "filter-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900/80 text-slate-400 border border-white/10 hover:text-white";
+        });
+        await loadPayments();
+      });
+    });
+
+    // Create Payment
+    document.getElementById("do-payment-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const amount = Number(document.getElementById("pay-amount").value);
+      const last4 = selectedMethod === "cash" ? "" : document.getElementById("pay-last4").value.trim();
+      const description = document.getElementById("pay-desc").value.trim();
+
+      try {
+        const res = await apiFetch("/do-payment", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount,
+            currency: "UZS",
+            payment_method: selectedMethod,
+            card_last4: last4 || null,
+            description,
+          }),
+        });
+        e.target.reset();
+        await loadPayments();
+        showToast(res.message || "To'lov amalga oshirildi!", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    // Payment actions (detail, cancel, delete)
+    document.getElementById("payments-list").addEventListener("click", async (e) => {
+      const detailId = e.target.dataset.detailId;
+      const cancelId = e.target.dataset.cancelId;
+      const deleteId = e.target.dataset.deleteId;
+
+      if (detailId) {
+        try {
+          const data = await apiFetch(`/payment-detail/${detailId}`);
+          const p = data.payment;
+          const meta = STATUS_META[p.status] || { label: p.status, cls: "" };
+          document.getElementById("detail-modal-body").innerHTML = `
+            <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-white/10 space-y-2">
+              <div class="flex justify-between"><span class="text-slate-400">Chek ID</span><span class="font-mono text-white">#${p.id}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Foydalanuvchi</span><span class="font-bold text-white">@${escapeHtml(p.username)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Summa</span><span class="font-extrabold text-emerald-300">${formatMoney(p.amount, p.currency)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Usul</span><span class="text-white">${escapeHtml(METHOD_LABELS[p.payment_method] || p.payment_method)} ${p.card_last4 ? "(•••• " + escapeHtml(p.card_last4) + ")" : ""}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Holat</span><span class="font-bold text-white">${meta.label}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Sana</span><span class="text-slate-200">${escapeHtml(new Date(p.created_at).toLocaleString("uz-UZ"))}</span></div>
+              <div class="pt-2 border-t border-white/10"><span class="text-slate-400 block mb-1">Izoh</span><p class="text-slate-200">${escapeHtml(p.description || "Ko'rsatilmagan")}</p></div>
+            </div>
+          `;
+          document.getElementById("detail-modal").classList.remove("hidden");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      if (cancelId) {
+        try {
+          const data = await apiFetch(`/cancel-payment/${cancelId}`, { method: "POST" });
+          await loadPayments();
+          showToast(data.message || "To'lov bekor qilindi", "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+
+      if (deleteId) {
+        try {
+          const data = await apiFetch(`/delete-payment/${deleteId}`, { method: "DELETE" });
+          await loadPayments();
+          showToast(data.message || "To'lov o'chirildi", "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      }
+    });
+
+    document.getElementById("close-detail-modal").addEventListener("click", () => {
+      document.getElementById("detail-modal").classList.add("hidden");
+    });
+
+    // Admin save user role
+    document.getElementById("admin-users-list").addEventListener("click", async (e) => {
+      const uid = e.target.dataset.saveRole;
+      if (!uid) return;
+      const selectEl = document.querySelector(`[data-user-role="${uid}"]`);
+      try {
+        await apiFetch(`/update-user/${uid}?role=${encodeURIComponent(selectEl.value)}`, { method: "PUT" });
+        showToast("Foydalanuvchi roli yangilandi!", "success");
+        await loadAdminUsers();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    // Dashboard Tools (Token, Roles, Email, OTP)
+    document.getElementById("copy-token-btn").addEventListener("click", async () => {
+      const token = localStorage.getItem("access_token");
+      if (!token) return;
+      await navigator.clipboard.writeText(token);
+      showToast("Access token nusxalandi!", "success");
+    });
+
+    document.getElementById("refresh-token-btn").addEventListener("click", async () => {
+      const refreshToken = localStorage.getItem("refresh_token");
+      if (!refreshToken) return showToast("Refresh token topilmadi", "error");
+      try {
+        const data = await apiFetch("/refresh", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        saveTokens(data.access_token, null);
+        document.getElementById("token-display").textContent = data.access_token;
+        showToast("Access token yangilandi!", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.querySelectorAll(".role-check-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const endpoint = btn.dataset.endpoint;
+        const box = document.getElementById("api-result-box");
+        try {
+          const data = await apiFetch(endpoint);
+          box.textContent = `GET ${endpoint} -> 200 OK\n${JSON.stringify(data, null, 2)}`;
+        } catch (err) {
+          box.textContent = `GET ${endpoint} -> ${err.message}`;
+        }
+        box.classList.remove("hidden");
+      });
+    });
+
+    document.getElementById("email-test-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const endpoint = document.getElementById("mail-provider").value;
+      const email = document.getElementById("mail-to").value.trim();
+      const message = document.getElementById("mail-message").value.trim();
+      try {
+        const data = await apiFetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, message }),
+        });
+        showToast("Email yuborildi!", "success");
+        const box = document.getElementById("api-result-box");
+        box.textContent = `POST ${endpoint} -> 200 OK\n${JSON.stringify(data, null, 2)}`;
+        box.classList.remove("hidden");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("dash-send-otp-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("dash-otp-email").value.trim();
+      try {
+        const data = await apiFetch("/send-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        showToast(data.message || "OTP yuborildi!", "success");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("dash-verify-otp-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("dash-otp-email").value.trim();
+      const kod = document.getElementById("dash-otp-code").value.trim();
+      try {
+        const data = await apiFetch("/verify-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, kod }),
+        });
+        showToast(data.message || "OTP tasdiqlandi!", "success");
+        e.target.reset();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("refresh-all-btn").addEventListener("click", initDashboard);
+    document.getElementById("nav-logout-btn").addEventListener("click", () => {
+      setGuestMode();
+      showToast("Tizimdan chiqdingiz.", "success");
+    });
+
+    initDashboard();
+  </script>
+</body>
+</html>

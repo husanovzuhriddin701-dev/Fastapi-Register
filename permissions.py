@@ -19,6 +19,11 @@ def get_user(token: Annotated[str, Depends(oauth2schema)], db: db_dependecy):
             status_code=401,
             detail="Token yaroqsiz yoki muddati tugagan"
         )
+    if data.get("type") != "access":
+        raise HTTPException(
+            status_code=401,
+            detail="Token turi noto'g'ri"
+        )
     user = db.scalar(select(User).where(User.username == data.get("sub")))
     if not user:
         raise HTTPException(
